@@ -46,7 +46,13 @@
             env = lib.optionalAttrs pkgs.stdenv.isLinux {
               # Python wheels load native shared objects with dlopen(3); make the
               # loader aware of the manylinux libraries without RPATH lookups.
-              LD_LIBRARY_PATH = lib.makeLibraryPath pkgs.pythonManylinuxPackages.manylinux1;
+              # glibc is excluded on purpose: a glibc lib directory on
+              # LD_LIBRARY_PATH makes dynamically linked host binaries
+              # (lazygit, opencode, git) bind a mismatched libc alongside the
+              # system loader and abort at startup ("stack smashing detected").
+              LD_LIBRARY_PATH = lib.makeLibraryPath (
+                builtins.filter (p: lib.getName p != "glibc") pkgs.pythonManylinuxPackages.manylinux1
+              );
               # Use the Nix-provided interpreter instead of downloading one.
               UV_PYTHON_DOWNLOADS = "never";
             };
