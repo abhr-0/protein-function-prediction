@@ -17,7 +17,7 @@
 | 2 | Splits and vocabulary: clusters, vocab | **Complete (2026-11-28)** |
 | 3A | ESM-2 embeddings: protocol, cache, Colab T4 | **Complete for modeling** |
 | 3B | Fresh-inference reproducibility hardening | Deferred |
-| 4 | Track A baseline: MF/BP/CC, OvR LR + MLP, micro/macro F1 | Not started |
+| 4 | Track A baseline: MF/BP/CC, OvR LR + MLP, micro/macro F1 | In progress: 4A implementation and smoke tests; full runs pending |
 | 5 | Track B: CAFA6, official PK evaluator, MF/BP/CC NK/LK/PK | Not started |
 | 6 | Extensions: Track B BP/CC, three-head MLP, kNN/homology, ProtT5, fine-tuning | Not started |
 
@@ -206,6 +206,14 @@ mirroring Phase 5:
 
 MF is a checkpoint, not the scope boundary: Phase 4 is complete only when both
 4A and 4B are.
+
+**4A implementation status (2026-12-12).** The versioned Track A config,
+cache/split/vocabulary/label joins, sparse targets, LR and MLP implementations,
+threshold tuning, metrics, `pfpred train`/`evaluate`, run artifacts, and leakage
+tests are implemented. Synthetic end-to-end tests and a real-data two-term LR
+smoke pass; MLP runtime tests remain skipped locally because torch is not
+installed. No full LR-MF or MLP-MF run has been performed, so 4A acceptance is
+still open.
 
 ### Common protocol
 
