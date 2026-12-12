@@ -11,6 +11,10 @@ coverage report.
 `pfpred preflight`, `embed`, and `validate-embeddings` support extraction and
 read-only cache verification; see [the embedding workflow](docs/embedding_workflow.md).
 
+`pfpred train` fits one Track A `(aspect, model)` run and freezes its validation
+threshold; `pfpred evaluate` applies the frozen run to test. The versioned
+config is `configs/track_a.yaml`; see [the training protocol](docs/training.md).
+
 Phase status, milestones, locked decisions, and measured results live in
 [ROADMAP.md](ROADMAP.md), which is their single owner. A local, untracked
 `PLAN.md` may hold the current commit-level checklist.
@@ -80,10 +84,10 @@ is optional (`uv sync --extra embed`) and normally runs on Colab.
 
 ```
 configs/            # one YAML per track, resolved per run
-src/pfpred/         # adapters, policy, models, evaluation, and CLI
+src/pfpred/         # adapters, config, datasets, models, evaluation, and CLI
 tests/              # tiny fixtures, no network
 notebooks/          # embedding, training-driver, and analysis notebooks
-docs/               # data sources and embedding workflow
+docs/               # data sources, embedding workflow, and training protocol
 data/               # gitignored: raw / derived
 artifacts/          # gitignored: runs/<run_id>/, analysis plots
 ```

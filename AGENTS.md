@@ -164,8 +164,8 @@ uv run pfpred train          # Phase 4: fit one (track, aspect, model) run
 uv run pfpred evaluate       # Phase 4: apply a frozen run to its evaluation split
 ```
 
-`train` and `evaluate` are the Phase 4 commands and do not exist yet; the current
-CLI is `verify | cluster | vocab | preflight | embed | validate-embeddings`.
+The current CLI is `verify | cluster | vocab | preflight | embed |
+validate-embeddings | train | evaluate`.
 
 Do not add dependencies without a reason recorded in `ROADMAP.md` (and, locally,
 `PLAN.md`).
@@ -182,12 +182,15 @@ configs/             # one YAML per track, resolved per run
 src/pfpred/
   records.py         # Protein, Annotation, formatting errors
   paths.py           # repository layout and data paths
-  io.py              # gzip-aware text/TSV helpers; atomic JSON writes
+  io.py              # gzip-aware text/TSV helpers; atomic JSON/NPZ writes
   uniprot.py         # human FASTA + annotation adapters
   cafa6.py           # CAFA6 train/GT adapters
   labels.py          # evidence policy, grouping, summary stats
   splits.py          # MMseqs2 clusters -> split
   vocabulary.py      # train-only Track A GO vocabularies and coverage
+  config.py          # versioned YAML run configuration
+  dataset.py         # cache/split/vocabulary/label joins and sparse targets
+  training.py        # Phase 4 run orchestration and artifact generation
   features/
     base.py          # Embedder protocol + registry
     esm2.py          # ESM-2 extraction and cache
@@ -196,7 +199,7 @@ src/pfpred/
   cli.py             # verify | cluster | vocab | preflight | embed | validate-embeddings | train | evaluate
 tests/               # tiny fixtures, no network
 notebooks/           # embedding, training-driver, and analysis notebooks
-docs/                # data_sources.md, embedding_workflow.md
+docs/                # data_sources.md, embedding_workflow.md, training.md
 data/                # gitignored: raw/ (inputs), derived/ (splits/vocab/embeddings)
 artifacts/           # gitignored: runs/<run_id>/, analysis plots
 ```
