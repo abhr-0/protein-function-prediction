@@ -1,0 +1,48 @@
+# Track A Phase 4 baseline. One resolved copy is written into every run directory.
+schema_version: 1
+track: A
+dataset: Human Swiss-Prot 2026_04
+seed: 42
+evidence_policy: curated
+
+paths:
+  fasta: data/raw/uniprot/human_proteins_2026_04.fasta.gz
+  annotations: data/raw/uniprot/human_go_annotations_2026_04.tsv.gz
+  split: data/derived/human_split.json
+  vocabulary: data/derived/human_vocabulary.json
+  embeddings_cache: data/derived/track_a/esm2/488ba343753ef122f8f3018107343b4f7a3268d02341c6e80f3a61cd99cdc443
+  runs: artifacts/runs
+
+features:
+  name: esm2
+  dimension: 1280
+  dtype: float16
+  max_residues: 1024
+
+metrics:
+  threshold_grid:
+    start: 0.0
+    stop: 1.0
+    step: 0.001
+
+models:
+  lr:
+    C: [0.1, 1.0, 10.0]
+    class_weight: [null, balanced]
+    solver: lbfgs
+    max_iter: 2000
+    tol: 0.0001
+    n_jobs: -1
+    selection_metric: validation_macro_ap
+
+  mlp:
+    hidden: 256
+    dropout: 0.1
+    batch_size: 1024
+    learning_rate: 0.002
+    weight_decay: 0.01
+    max_epochs: 80
+    patience: 10
+    device: cpu
+    standardize: true
+    selection_metric: validation_macro_ap
