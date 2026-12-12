@@ -6,7 +6,7 @@ stream; see ``docs/data_sources.md``.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from pathlib import Path
 
 from pfpred.io import expect_header, open_text, read_tsv
@@ -79,12 +79,19 @@ def load_labels(
     *,
     aspect: str,
     policy: EvidencePolicy = CURATED,
+    entries: Collection[str] | None = None,
 ) -> dict[str, frozenset[str]]:
-    """Return ``protein -> terms`` for one aspect after applying ``policy``."""
+    """Return ``protein -> terms`` for one aspect after applying ``policy``.
+
+    When ``entries`` is supplied, annotation rows for every other protein are
+    discarded before grouping. Training uses this to keep holdout labels out of
+    the in-memory label map entirely.
+    """
     validate_aspect(aspect, source=str(path))
+    allowed = set(entries) if entries is not None else None
     rows = (
         row
         for row in filter_annotations(read_annotations(path), policy)
-        if row.aspect == aspect
+        if row.aspect == aspect and (allowed is None or row.entry in allowed)
     )
     return group_by_protein(rows)

@@ -97,3 +97,10 @@ def test_load_labels_applies_curated_policy(fixtures_dir: Path) -> None:
 def test_load_labels_rejects_bad_aspect(fixtures_dir: Path) -> None:
     with pytest.raises(DataFormatError, match="unknown aspect"):
         load_labels(fixtures_dir / "human_annotations_mini.tsv", aspect="X")
+
+def test_load_labels_filters_to_requested_entries(fixtures_dir: Path) -> None:
+    path = fixtures_dir / "human_annotations_mini.tsv"
+    assert load_labels(path, aspect="F", entries={"P1"}) == {
+        "P1": frozenset({"GO:0000001"})
+    }
+    assert load_labels(path, aspect="F", entries={"P2"}) == {}
