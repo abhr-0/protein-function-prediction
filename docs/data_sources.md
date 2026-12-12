@@ -76,8 +76,8 @@ Copied from the competition/evaluation bundle. The full test bundle is kept.
 
 | File | Size | Purpose |
 |---|---|---|
-| `train/train_terms.tsv` | 10.7 MB | t0 labels |
-| `train/train_sequences.fasta` | 53.3 MB | t0 sequences |
+| `train/train_terms.tsv` | 10.7 MB | provided training labels (18 June 2025) |
+| `train/train_sequences.fasta` | 53.3 MB | provided training sequences (2025_03) |
 | `train/train_taxonomy.tsv` | 1.0 MB | species IDs |
 | `test/testsuperset.fasta` | 101.1 MB | full test superset |
 | `test/testsuperset-taxon-list.tsv` | 0.2 MB | species map |
@@ -95,16 +95,45 @@ Counts:
 |---|---|
 | Train proteins / annotations / species | 82,404 / 537,027 / 1,381 |
 | Ground-truth proteins | 8,023: NK 749, LK 485, PK 6,951 (162 in both LK and PK) |
-| GT proteins present in t0 train | 7,219 of 8,023 |
+| GT proteins present in provided training set | 7,219 of 8,023 |
 | GT proteins present in Swiss-Prot 2026_04 | all 8,023; 2,232 are human |
 
 `eval/README.md` states the same ground-truth total (8,023). `train_taxonomy.tsv`
 has no header, so its 82,404 rows are all proteins.
 
-**Leakage rule.** Track B labels must come from `train_terms.tsv` (t0). Do not
-train Track B on the 2026_04 human files: 2,232 of the 8,023 GT proteins are
-human and may carry post-t0 annotations. All 8,023 are present in the full
-Swiss-Prot 2026_04 flat file.
+### Label vintage
+
+The training labels come from the UniProtKB release of **18 June 2025**, and the
+training sequences from Swiss-Prot 2025_03. They are **not** `t0` labels: the
+official `t0` public-knowledge cutoff is **2 February 2026** and is used only for
+PK evaluation via `PK_known`. Record the distinction wherever labels are
+described.
+
+| Item | Date |
+|---|---:|
+| Provided training labels | 18 June 2025 |
+| Frozen evaluation graph (`go-basic.obo`) | 1 June 2025 |
+| `IA.tsv` | derived by CAFA6 from that frozen graph |
+| Official `t0` cutoff | 2 February 2026 |
+| `PK_known` sources | 4 December 2025 and 28 January 2026 |
+| Ground-truth GOA (`t1`) | 30 April 2026 |
+| Final evaluation | 1 June 2026 |
+
+### Upstream README erratum
+
+`eval/README.md` (MD5 `d0bea65f55e9f39a1defe78f904765f4`, byte-identical to the
+official Figshare file) links the `t1` graph as
+`https://release.geneontology.org/2025-03-25/ontology/go-basic.obo`. That URL
+returns 404; `https://release.geneontology.org/2026-03-25/ontology/go-basic.obo`
+exists and declares `data-version: releases/2026-03-25`. Treat `2025-03-25` as an
+upstream typo for `2026-03-25`. It does not affect this project: we use the
+supplied frozen 2025-06 graph and supplied terms-of-interest file, and we do not
+regenerate TOI or download the `t1` graph.
+
+**Leakage rule.** Track B labels must come from the provided
+`train_terms.tsv` (18 June 2025). Do not train Track B on the 2026_04 human
+files: 2,232 of the 8,023 GT proteins are human and may carry later annotations.
+All 8,023 are present in the full Swiss-Prot 2026_04 flat file.
 
 ---
 
@@ -112,6 +141,13 @@ Swiss-Prot 2026_04 flat file.
 
 Track B uses CAFA6's frozen `eval/go-basic.obo` + `eval/IA.tsv`. No official IA
 exists for 2026_04 labels. Track A v1 uses neither; it reports F1.
+
+The evaluator is the official CAFA6 tool,
+`claradepaolis/CAFA-evaluator-PK`, pinned at commit
+`e386b085e204ccfbd75a4f52c1a8b25987d8b465`. The PyPI `cafaeval` package shares
+the distribution name but lacks `-known` and `-toi`, so it cannot run the
+documented protocol. Its own metadata still reports version `1.2.1`; identify it
+by repository and commit. It is used only for final Track B scoring.
 
 ---
 

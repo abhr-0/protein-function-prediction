@@ -20,13 +20,16 @@ Phase status, milestones, locked decisions, and measured results live in
 | | Track A — internal | Track B — CAFA6 |
 |---|---|---|
 | Proteins | human Swiss-Prot 2026_04 (20,429) | full CAFA6 (82,404 train / 8,023 GT) |
-| Labels | UniProt `DR GO`, policy `curated` | CAFA6 `train_terms.tsv` (t0) |
-| Split | MMseqs2 30% whole clusters; holdout-vs-train repair; ~83/8/8 | temporal: t0 → May 2026 |
-| Metric | micro/macro P/R/F1 | cafaeval IA F-max, NK/LK/PK |
+| Labels | UniProt `DR GO`, policy `curated` | provided CAFA6 training labels, 18 June 2025 |
+| Split | MMseqs2 30% whole clusters; holdout-vs-train repair; ~83/8/8 | temporal: provided labels → May 2026 GT |
+| Metric | micro/macro P/R/F1 | official CAFA6 evaluator (`f_micro_w`), NK/LK/PK |
 | CAFA-comparable | no | yes |
 
-Aspects are trained separately, MF first. Features are frozen ESM-2 650M
-embeddings; logistic regression and cosine kNN first, MLP later.
+Track A runs independent models per aspect for MF, BP, and CC. Track B covers
+the same three aspects, with MF first as an end-to-end checkpoint. Features are
+frozen ESM-2 650M embeddings; the baseline models are one-vs-rest logistic
+regression and one independent single-head MLP per aspect. kNN, homology
+transfer, and other arms are deferred.
 
 ## Data
 
@@ -53,6 +56,12 @@ data/raw/cafa6/sample_submission.tsv
 download scripts; the UniProt query, derivation rules, hashes, and counts are in
 [docs/data_sources.md](docs/data_sources.md).
 
+Track B final scoring uses the official CAFA6 evaluator,
+`claradepaolis/CAFA-evaluator-PK`, pinned to the commit recorded in
+[docs/data_sources.md](docs/data_sources.md). The PyPI `cafaeval` package does
+not implement the required `-known` and `-toi` options. The evaluator is not
+needed for Track A or for model development.
+
 ## Environment
 
 Nix + direnv provide Python, uv, and MMseqs2:
@@ -70,16 +79,18 @@ is optional (`uv sync --extra embed`) and normally runs on Colab.
 ## Layout
 
 ```
-configs/            # one YAML per track (later phases)
-src/pfpred/         # adapters, policy, and CLI
+configs/            # one YAML per track, resolved per run
+src/pfpred/         # adapters, policy, models, evaluation, and CLI
 tests/              # tiny fixtures, no network
-notebooks/          # only the Colab embedding notebook
-docs/               # data sources and methodology
+notebooks/          # embedding, training-driver, and analysis notebooks
+docs/               # data sources and embedding workflow
 data/               # gitignored: raw / derived
-artifacts/          # gitignored: runs/<run_id>/
+artifacts/          # gitignored: runs/<run_id>/, analysis plots
 ```
 
 ## Non-goals for v1
 
-BP/CC, MLP, ProtT5, hand-crafted features, ESM-2 fine-tuning, IA-weighted F-max
-on Track A, PPI, and download scripts are deliberately deferred.
+kNN, sequence-homology transfer, ProtT5, hand-crafted features, ESM-2
+fine-tuning, IA-weighted F-max on Track A, PPI, and download scripts are
+deliberately deferred. Models stay in tested package modules; notebooks
+orchestrate them and visualize run artifacts.

@@ -12,21 +12,21 @@
 ## 1. Objective and scope
 
 Given an amino-acid sequence, predict Gene Ontology (GO) terms for Molecular
-Function (`F`), Biological Process (`P`), and Cellular Component (`C`). v1
-focuses on MF.
+Function (`F`), Biological Process (`P`), and Cellular Component (`C`). Both
+tracks cover all three aspects; Track B checkpoints on MF first.
 
 The rebuild runs two experiments on one codebase:
 
 | | Track A — internal benchmark | Track B — CAFA6 benchmark |
 |---|---|---|
 | Universe | human Swiss-Prot, taxid 9606, 20,429 | full CAFA6: 82,404 train, 1,381 species |
-| Labels | UniProt `DR GO` 2026_04, policy `curated` | CAFA6 `train/train_terms.tsv` (t0) |
-| Split | MMseqs2 30% id, 80% coverage, whole clusters | temporal: t0 labels → May 2026 GT |
+| Labels | UniProt `DR GO` 2026_04, policy `curated` | provided CAFA6 training labels, 18 June 2025 (`train/train_terms.tsv`) |
+| Split | MMseqs2 30% id, 80% coverage, whole clusters | temporal: provided labels → May 2026 GT |
 | Leakage check | holdout-vs-train repair to zero hits (s=5.0) | not performed (temporal) |
 | Recorded residuals | val↔test and strict-sensitivity probes | not applicable |
-| Evaluation | micro/macro P/R/F1, validation-tuned threshold | `cafaeval` IA F-max, NK/LK/PK |
+| Evaluation | micro/macro P/R/F1, validation-tuned threshold | official PK evaluator, IA F-max, NK/LK/PK |
 | CAFA-comparable | no | yes (with documented caveats) |
-| Aspect model | one run per aspect, MF first | one run per aspect, MF first |
+| Aspect model | per-aspect runs for MF, BP, CC | per-aspect runs for MF, BP, CC |
 
 **Do not merge the tracks.** They answer different questions with different label
 vintages and metrics. A Track A F1 is never a CAFA result, and a Track B number
@@ -40,13 +40,16 @@ is never a Track A holdout result.
 |---|---|
 | Human Swiss-Prot 2026_04 | 20,429 proteins; 11,417,710 residues; mean 559 aa; max 34,350 |
 | CAFA6 train | 82,404 proteins; 537,027 annotations; 1,381 species |
+| CAFA6 terms with >=5 proteins | MF 2,847; BP 8,639; CC 1,553 |
 | CAFA6 ground truth | 8,023 proteins: NK 749, LK 485, PK 6,951 (162 in both LK and PK) |
-| GT proteins present in CAFA6 t0 train | 7,219 of 8,023 |
+| GT proteins present in provided CAFA6 training set | 7,219 of 8,023 |
 | GT proteins present in Swiss-Prot 2026_04 | all 8,023; 2,232 are human |
 | Human annotations (all evidence) | 243,091 over 17,317 terms; 19,375 proteins |
 | Human annotations under `curated` policy | 216,272 over 18,630 proteins; 16,442 terms |
 | Human aspect counts (`curated`) | F 46,519 / P 96,961 / C 72,792 |
 | Human terms absent from frozen 2025-06 graph | 72 terms; 141 annotations (0.06%) |
+| Track A vocabulary (min_count 5) | 5,543 terms: MF 1,214; BP 3,519; CC 810 |
+| Proteins truncated at 1,024 aa | 2,289 of 20,429 (11.2%) |
 | Embedding compute | Colab T4, fp16, sharded |
 
 ---
@@ -59,12 +62,19 @@ is never a Track A holdout result.
   selection.
 - Build the term vocabulary on the **training split only**, then apply it to
   validation and test. Report test coverage and zero-positive drops.
-- Track B labels must come from CAFA6 `train_terms.tsv` (t0). **Never** train
-  Track B on UniProt 2026_04 labels: all 8,023 GT proteins are in the full
-  Swiss-Prot 2026_04 flat file and 2,232 are human, so the human files can carry
-  post-t0 annotations (7,219 GT proteins already had t0 labels).
+- Track B labels must come from the **provided CAFA6 training labels (18 June
+  2025)** in `train_terms.tsv`. **Never** train Track B on UniProt 2026_04
+  labels: all 8,023 GT proteins are in the full Swiss-Prot 2026_04 flat file and
+  2,232 are human, so the human files can carry later annotations (7,219 GT
+  proteins already had provided training labels).
+- "t0" means the official public-knowledge cutoff (2026-02-02), not the date of
+  the provided training labels. Do not conflate them.
 - Track A and Track B each have their own vocabulary; never share one across
-  tracks.
+  tracks. State each aspect's vocabulary support policy explicitly; do not apply
+  an MF-tuned policy to BP/CC silently.
+- Track B model, hyperparameter, and threshold selection uses a sequence-grouped
+  internal development split inside the 82,404 provided training proteins. GT
+  never drives selection, and inner vocabularies are fit on inner training only.
 - Per-aspect protein sets: use proteins with at least one label in that aspect.
   Do not intersect MF/BP/CC protein sets.
 - Test data never influences `fit`, vocabulary, thresholds, or hyperparameter
@@ -78,15 +88,27 @@ is never a Track A holdout result.
   avoids colliding with Track B's CAFA6 benchmark.
 - Train on raw annotations. Do not propagate to GO ancestors during training.
 - Track A v1 reads no ontology: no OBO, no IA, no propagation. Its metric is F1.
-- Track B propagates only at evaluation, via `cafaeval -prop fill`.
+- Track B GT and prediction closure happens only in the evaluator via
+  `-prop fill`; never pre-propagate scores or labels.
 
 ### 3.3 Evaluation
 
-- Track A: micro/macro precision, recall, F1; one threshold per aspect tuned on
-  validation, applied unchanged to test.
-- Track B: `cafaeval` with CAFA6's frozen `go-basic.obo` + `IA.tsv`; official
-  protocol: PK uses `-known`, plus
+- Track A: micro/macro precision, recall, F1; one global threshold per
+  run/aspect tuned on validation, applied unchanged to test. No per-term
+  thresholds in v1.
+- Track A macro-F1 is the unweighted mean of per-GO-term F1 with
+  `zero_division=0`; also report supported-term macro-F1 and zero-positive term
+  counts. Report aspects separately; never average them into one Track A score.
+- Track B: use the official CAFA6 evaluator
+  `claradepaolis/CAFA-evaluator-PK` pinned at the commit recorded in `ROADMAP.md`
+  Phase 5, with CAFA6's frozen `go-basic.obo` + `IA.tsv`. The PyPI
+  `cafaeval 1.3.0` build lacks `-known` and `-toi` and must not be used for final
+  scores.
+- Official protocol: PK uses `-known`, plus
   `-no_orphans -norm cafa -prop fill -toi ... -max_terms 500 -th_step 0.001`.
+- Report `f_micro_w` from `evaluation_best_f_micro_w.tsv`. Report per-aspect
+  NK/LK/PK separately. The nine-component aggregate (mean of the nine
+  aspect × regime values) is published only when all nine exist.
 - Report label-space coverage for every run.
 - Label every number with its track, aspect, split, and metric. Never present one
   track's number as the other's.
@@ -103,6 +125,9 @@ is never a Track A holdout result.
   selected input). Per-residue
   storage is out of scope.
 - No fine-tuning in v1.
+- Truncation is a known limitation: 2,289 of 20,429 proteins (11.2%) lose
+  residues beyond position 1,024. Report truncated versus untruncated
+  performance as a diagnostic; do not silently change the limit.
 
 ### 3.5 Data
 
@@ -135,18 +160,25 @@ uv run ruff check .
 uv run pfpred verify         # raw files vs documented counts
 uv run pfpred cluster        # MMseqs2 clusters + Track A splits
 uv run pfpred vocab          # train-only Track A GO vocabularies
+uv run pfpred train          # Phase 4: fit one (track, aspect, model) run
+uv run pfpred evaluate       # Phase 4: apply a frozen run to its evaluation split
 ```
+
+`train` and `evaluate` are the Phase 4 commands and do not exist yet; the current
+CLI is `verify | cluster | vocab | preflight | embed | validate-embeddings`.
 
 Do not add dependencies without a reason recorded in `ROADMAP.md` (and, locally,
 `PLAN.md`).
-Keep the core set small: numpy, scipy, scikit-learn, pandas, pyyaml, cafaeval.
+Keep the core set small: numpy, scipy, scikit-learn, pandas, pyyaml. The
+official CAFA6 evaluator is a pinned VCS dependency used only for final Track B
+scoring; do not substitute the PyPI `cafaeval` build.
 
 ---
 
 ## 5. Planned layout
 
 ```
-configs/             # one YAML per track
+configs/             # one YAML per track, resolved per run
 src/pfpred/
   records.py         # Protein, Annotation, formatting errors
   paths.py           # repository layout and data paths
@@ -159,14 +191,14 @@ src/pfpred/
   features/
     base.py          # Embedder protocol + registry
     esm2.py          # ESM-2 extraction and cache
-  models.py          # logistic regression, kNN
-  evaluate.py        # Track A F1; Track B cafaeval wrapper
-  cli.py             # verify | cluster | vocab | embed | train | evaluate
+  models.py          # per-aspect OvR logistic regression + single-head MLP
+  evaluate.py        # Track A F1; official CAFA6 evaluator wrapper
+  cli.py             # verify | cluster | vocab | preflight | embed | validate-embeddings | train | evaluate
 tests/               # tiny fixtures, no network
-notebooks/           # only notebooks/colab_embed.ipynb
-docs/                # data_sources.md, methodology.md
+notebooks/           # embedding, training-driver, and analysis notebooks
+docs/                # data_sources.md, embedding_workflow.md
 data/                # gitignored: raw/ (inputs), derived/ (splits/vocab/embeddings)
-artifacts/           # gitignored: runs/<run_id>/
+artifacts/           # gitignored: runs/<run_id>/, analysis plots
 ```
 
 ---
@@ -187,13 +219,20 @@ artifacts/           # gitignored: runs/<run_id>/
 - Use the standard library for FASTA and `.dat.gz` parsing; stream the flat file;
   never load it whole.
 - Keep matrices sparse where the representation is sparse; dense is fine for
-  20k × 1280 embeddings.
-- No notebooks except the Colab embedding notebook. Plots and EDA, if any, live
-  in `docs/` or `artifacts/`.
+  20k × 1280 embeddings. Targets stay sparse.
+- **Notebooks:** embedding, training-driver, and analysis notebooks are allowed.
+  All model logic, metrics, thresholds, and artifact generation live in tested
+  package modules. Notebooks invoke packaged code and visualize run artifacts;
+  no notebook-only results. Do not create one notebook per model.
+- Write analysis plots and EDA output under `artifacts/`, never into
+  `data/derived/` or a cache directory.
 - Do not reintroduce the old `src/`, `scripts/download_data.py`, or the old
   CAFA-only pipeline.
-- Adding BP/CC, MLP, ProtT5, hand-crafted features, fine-tuning, or PPI requires
-  a `ROADMAP.md` update first.
+- kNN, homology transfer, ProtT5, fine-tuning, and PPI are recorded in Phase 6;
+  they need no new decision. A representation or track not in `ROADMAP.md`, and
+  any PPI work, requires a `ROADMAP.md` update first.
+- Results are not described as fully reproducible until Phase 3B
+  (fresh-inference reproducibility) closes.
 
 ---
 
@@ -216,12 +255,12 @@ status in this file or in `README.md`.
   This can change the nominal 80/10/10 split proportions.
 - The zero-hit gate is relative to the recorded search (30% identity, 80%
   coverage, sensitivity 5.0). At sensitivity 7.5 a small residual remains:
-  at least 5 validation and at least 9 test query proteins, max identity 0.591
-  (search capped at 1000 hits per query).
-- Validation and test are not separated from each other: at least 8 and at
-  least 6 query proteins have hits, max identity 0.75 (search capped at 1000
-  hits per query). This matters because the threshold is tuned on validation
-  and applied to test.
+  at least 5 validation queries (max identity 0.438) and at least 9 test queries
+  (max 0.591) hit train (search capped at 1000 hits per query).
+- Validation and test are not separated from each other: at least 8
+  validation→test queries (max identity 0.604) and at least 6 test→validation
+  queries (max 0.75) have hits (search capped at 1000 hits per query). This
+  matters because the threshold is tuned on validation and applied to test.
 - Repair moves whole clusters into train, so realized ratios are 83.37/8.41/8.22
   rather than 80/10/10, and the holdouts are homology-depleted relative to train.
 - Clustering, and therefore the exact split, depends on the MMseqs2 build and
@@ -230,8 +269,18 @@ status in this file or in `README.md`.
 - Linux in the Nix shell is the validated target; the `.bat`/`.cmd` launcher
   path is unit-tested, but Windows is not a validated target.
 - Track B follows CAFA6's temporal protocol; PK scores only terms not known at
-  t0, and NK/LK are smaller.
+  the official `t0` (2026-02-02), and NK/LK are smaller.
+- Track B training uses the provided 18 June 2025 label snapshot, which is older
+  than the official `t0`; this is conservative but not identical to the
+  competition setup.
+- Track B BP is large and sparse: 8,639 terms with at least five provided
+  training proteins, versus 2,847 MF and 1,553 CC.
 - The frozen 2025-06 graph drops 0.06% of human annotations; irrelevant to Track
   A v1, relevant if Track A later uses IA F-max.
 - ESM-2 is frozen; no task-specific fine-tuning in v1.
+- Sequences are truncated at 1,024 residues; 2,289 of 20,429 proteins (11.2%)
+  lose C-terminal residues, which can remove domains or localization signals.
+- Binary relevance treats unannotated protein–term pairs as negatives. Absence of
+  an annotation is not evidence of absence; positive–unlabeled learning is a
+  later extension, not part of v1.
 - Colab sessions are ephemeral; embeddings must be sharded and cached in Drive.

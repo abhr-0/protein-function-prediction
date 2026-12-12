@@ -1,4 +1,6 @@
-# Track A ESM-2 extraction
+# ESM-2 embedding workflow (Track A and Track B)
+
+## Track A extraction
 
 Use `notebooks/colab_embed.ipynb` with a Colab T4 runtime. Clone the repository
 separately from the manually transferred `data/raw/uniprot` FASTA on Drive.
@@ -153,11 +155,17 @@ can additionally retain the old final until replacement. Allow at least another
 temporary shard of about 1.25 MiB and overhead. Provision additional Drive space
 for model files, smoke attempts and interrupted temporary files.
 
-For Phase 5, train labels and vocabulary come only from CAFA6
-`train/train_terms.tsv` at t0, with per-aspect protein sets and raw annotations.
-Use the GT sequence cache for predictions, retaining the NK/LK/PK membership
-and known-at-t0 information for the official evaluation; overlap with t0 train
-is part of the temporal benchmark, not permission to train on GT labels. Apply
-the frozen CAFA6 graph and IA only at evaluation with the documented `cafaeval`
-protocol, including `-known` for PK. Do not use GT labels to fit, select
-hyperparameters or thresholds, and do not reuse Track A vocabularies or labels.
+For Phase 5, train labels and vocabulary come only from the provided CAFA6
+training labels (18 June 2025) in `train/train_terms.tsv`, with per-aspect
+protein sets and raw annotations. Use the GT sequence cache for predictions,
+retaining the NK/LK/PK membership and known-at-`t0` information for the official
+evaluation; overlap with the provided training set is part of the temporal
+benchmark, not permission to train on GT labels. Apply the frozen CAFA6 graph and
+IA only at evaluation with the official evaluator protocol
+(`claradepaolis/CAFA-evaluator-PK`; commit recorded in `docs/data_sources.md`),
+including `-known` for PK. Do not use GT labels to fit, select hyperparameters or
+thresholds, and do not reuse Track A vocabularies or labels.
+
+Track B extraction may run on Colab in parallel with Track A Phase 4; the
+representation is already locked, so extraction does not depend on model
+choices. Keep the train and GT caches separate and validate both before use.
