@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 import pfpred.io as io_module
@@ -12,6 +13,7 @@ from pfpred.io import (
     read_tsv,
     write_json_atomic,
     write_json_atomic_many,
+    write_npz_atomic,
 )
 from pfpred.records import DataFormatError
 
@@ -141,4 +143,12 @@ def test_write_json_atomic_many_rejects_aliased_destinations(tmp_path: Path) -> 
         write_json_atomic_many({destination: {"a": 1}, alias: {"a": 2}})
 
     assert not destination.exists()
+    assert not list(tmp_path.rglob("*.tmp"))
+
+def test_write_npz_atomic_round_trip(tmp_path: Path) -> None:
+    output = tmp_path / "nested" / "arrays.npz"
+    values = np.array([[1, 2], [3, 4]], dtype=np.int32)
+    write_npz_atomic(output, values=values)
+    with np.load(output, allow_pickle=False) as archive:
+        np.testing.assert_array_equal(archive["values"], values)
     assert not list(tmp_path.rglob("*.tmp"))

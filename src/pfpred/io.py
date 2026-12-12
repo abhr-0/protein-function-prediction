@@ -11,6 +11,8 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import TextIO
 
+import numpy as np
+
 from pfpred.records import DataFormatError
 
 
@@ -80,3 +82,26 @@ def write_json_atomic_many(items: Mapping[Path, Mapping[str, object]]) -> None:
 def write_json_atomic(path: Path, payload: Mapping[str, object]) -> None:
     """Write sorted, indented JSON through a temporary file in the destination directory."""
     write_json_atomic_many({path: payload})
+
+
+def write_npz_atomic(path: Path, **arrays: np.ndarray) -> None:
+    """Write a compressed NumPy archive through a temporary file, then replace it."""
+    destination = path.expanduser().resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=destination.parent,
+            prefix=f".{destination.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
+            np.savez_compressed(handle, **arrays)
+            handle.flush()
+            os.fsync(handle.fileno())
+        temporary.replace(destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
