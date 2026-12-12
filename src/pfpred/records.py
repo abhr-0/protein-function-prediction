@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 VALID_ASPECTS = frozenset({"F", "P", "C"})
+ASPECT_NAMES = {"F": "MF", "P": "BP", "C": "CC"}
+ASPECT_CODES = {name: code for code, name in ASPECT_NAMES.items()}
 
 
 class DataFormatError(ValueError):
