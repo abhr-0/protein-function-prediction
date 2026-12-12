@@ -34,7 +34,7 @@ def _read_term_rows(path: Path, header: tuple[str, ...]) -> Iterator[Annotation]
 
 
 def read_terms(path: Path) -> Iterator[Annotation]:
-    """Read CAFA6 ``train_terms.tsv`` (t0 labels)."""
+    """Read the provided CAFA6 ``train_terms.tsv`` labels (18 June 2025)."""
     return _read_term_rows(path, TERMS_HEADER)
 
 

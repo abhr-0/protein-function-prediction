@@ -1,7 +1,8 @@
 """Evidence policy and label grouping.
 
 Training uses raw annotations; ancestors are only added at evaluation (Track B,
-via ``cafaeval -prop fill``). This module therefore does not read any ontology.
+in the official CAFA6 evaluator via ``-prop fill``). This module therefore does
+not read any ontology.
 """
 
 from __future__ import annotations
