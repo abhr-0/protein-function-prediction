@@ -195,6 +195,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="explicitly skip verifying the split artifact against its source FASTA",
     )
 
+    train = subparsers.add_parser(
+        "train", help="fit one Track A (aspect, model) run and freeze its validation threshold"
+    )
+    train.add_argument("--root", type=Path, default=None)
+    train.add_argument("--config", type=Path, default=None, help="Track A YAML config")
+    train.add_argument("--aspect", required=True, help="MF/F, BP/P, or CC/C")
+    train.add_argument("--model", required=True, choices=("lr", "mlp"))
+    train.add_argument("--run-id", default=None, help="explicit run ID (default: timestamped)")
+
+    evaluate = subparsers.add_parser(
+        "evaluate", help="apply a frozen Track A run to its test split"
+    )
+    evaluate.add_argument("--run", type=Path, required=True, help="frozen run directory")
+
     preflight = subparsers.add_parser("preflight", help="validate FASTA residues for ESM-2")
     preflight.add_argument("--root", type=Path, default=None)
     preflight.add_argument("--fasta", type=Path, default=None)
@@ -221,6 +235,55 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root_arg = getattr(args, "root", None)
     layout = Layout(root_arg.expanduser().resolve()) if root_arg else Layout.from_env()
+
+    if args.command == "train":
+        from pfpred.config import load_config
+        from pfpred.training import run_training
+
+        config_path = (
+            args.config.expanduser().resolve()
+            if args.config else layout.root / "configs" / "track_a.yaml"
+        )
+        try:
+            run_dir = run_training(
+                load_config(config_path, root=layout.root),
+                aspect=args.aspect,
+                model=args.model,
+                run_id=args.run_id,
+            )
+            threshold = json.loads((run_dir / "threshold.json").read_text(encoding="utf-8"))
+            metrics = json.loads((run_dir / "validation_metrics.json").read_text(encoding="utf-8"))
+        except ReadOnlyOutputError as exc:
+            parser.error(str(exc))
+        except (OSError, ValueError, RuntimeError, ImportError) as exc:
+            print(f"error: training failed: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps({
+            "run_dir": str(run_dir),
+            "threshold": threshold["threshold"],
+            "validation_micro_f1": metrics["micro"]["f1"],
+            "validation_macro_f1": metrics["macro"]["f1"],
+        }, indent=2))
+        return 0
+
+    if args.command == "evaluate":
+        from pfpred.training import run_evaluation
+
+        try:
+            run_dir = run_evaluation(args.run)
+            metrics = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError, RuntimeError, ImportError, KeyError, TypeError) as exc:
+            print(f"error: evaluation failed: {exc}", file=sys.stderr)
+            return 1
+        test_metrics = metrics["splits"]["test"]
+        print(json.dumps({
+            "run_dir": str(run_dir),
+            "threshold": metrics["threshold"]["threshold"],
+            "test_micro_f1": test_metrics["micro"]["f1"],
+            "test_macro_f1": test_metrics["macro"]["f1"],
+            "coverage": test_metrics["coverage"]["fraction"],
+        }, indent=2))
+        return 0
 
     if args.command == "validate-embeddings":
         from pfpred.features.cache import CacheError, fasta_content_sha256, validate_cache
