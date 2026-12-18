@@ -49,32 +49,18 @@ def test_notebook_supports_track_b_provenance_gates():
     assert "unexpected FASTA content digest" in validation
 
 
-def test_notebook_checkout_verifies_sha_and_dirty_status(tmp_path):
-    import re
-
-    state = {"head": "a" * 40, "dirty": ""}
-
-    def check_output(command, **kwargs):
-        assert kwargs["cwd"] == tmp_path
-        return state["head"] if command[1] == "rev-parse" else state["dirty"]
-
-    namespace = {
-        "re": re,
-        "REPO": tmp_path,
-        "EXPECTED_COMMIT": "a" * 40,
-        "subprocess": SimpleNamespace(check_output=check_output),
-    }
-    verify = function(2, "verify_checkout", namespace)
-    assert verify() == "a" * 40
-    for expected, head, dirty in [
-        ("", "a" * 40, ""),
-        ("a" * 40, "b" * 40, ""),
-        ("a" * 40, "a" * 40, "?? unexpected.py"),
-    ]:
-        namespace["EXPECTED_COMMIT"] = expected
-        state.update(head=head, dirty=dirty)
-        with pytest.raises((RuntimeError, ValueError)):
-            verify()
+def test_notebook_uses_uploaded_repo_root_and_local_venv():
+    setup = source(2)
+    assert "SET_ME" not in setup
+    assert "verify_checkout" not in setup and "EXPECTED_COMMIT" not in setup
+    assert 'REPO_ROOT = Path("/content/drive/MyDrive/PFP/protein-function-prediction")' in setup
+    assert 'CACHE_ROOT = REPO_ROOT.parent / "embedding_caches" / DATASET' in setup
+    assert 'REPO_ROOT / "data" / "raw" / "uniprot"' in setup
+    assert 'REPO_ROOT / "data" / "derived" / "track_b"' in setup
+    assert 'os.environ["UV_PROJECT_ENVIRONMENT"] = "/content/venv"' in setup
+    for index in (4, 5, 7, 8, 9, 11):
+        assert "REPO_ROOT" in source(index)
+        assert "cwd=REPO," not in source(index)
 
 
 def test_smoke_context_changes_with_input_or_extraction_settings(tmp_path, monkeypatch):
@@ -85,9 +71,8 @@ def test_smoke_context_changes_with_input_or_extraction_settings(tmp_path, monke
     namespace = {
         "hashlib": hashlib,
         "os": os,
-        "verify_checkout": lambda: "a" * 40,
         "subprocess": SimpleNamespace(check_output=lambda *a, **k: runtime[0]),
-        "REPO": tmp_path,
+        "REPO_ROOT": tmp_path,
         "FASTA": fasta,
         "SMOKE_FASTA": smoke,
         "SMOKE_CACHE": tmp_path / "sc",
@@ -126,8 +111,7 @@ def test_notebook_reuse_option_is_explicit(tmp_path):
         )
 
     namespace = {
-        "verify_checkout": lambda: None,
-        "REPO": tmp_path,
+        "REPO_ROOT": tmp_path,
         "EMBED_OPTIONS": ("--device", "cpu"),
         "REUSE_COMPATIBLE": False,
         "subprocess": SimpleNamespace(run=run, PIPE=-1),
@@ -151,8 +135,7 @@ def test_notebook_embed_displays_warnings_and_failure_details(tmp_path, capsys):
         check_returncode=failed, stdout="", stderr="cache warning\nerror detail\n"
     )
     namespace = {
-        "verify_checkout": lambda: None,
-        "REPO": tmp_path,
+        "REPO_ROOT": tmp_path,
         "sys": sys,
         "EMBED_OPTIONS": (),
         "REUSE_COMPATIBLE": True,
@@ -183,7 +166,7 @@ def test_full_run_requires_current_successful_smoke(tmp_path):
         "FASTA": tmp_path / "input",
         "SMOKE_CACHE": cache,
         "FULL_CACHE": tmp_path / "full",
-        "REPO": tmp_path,
+        "REPO_ROOT": tmp_path,
         "run_embed": lambda *args: calls.append("embed") or {"directory": str(cache)},
         "check_input": lambda: calls.append("preflight"),
         "subprocess": SimpleNamespace(run=lambda *a, **k: calls.append("validate")),
@@ -222,7 +205,7 @@ def test_failed_artifact_validation_does_not_authorize_full_run(tmp_path):
         "smoke_context": lambda: "old",
         "smoke": {"directory": "unused"},
         "SMOKE_FASTA": tmp_path / "smoke",
-        "REPO": tmp_path,
+        "REPO_ROOT": tmp_path,
         "subprocess": SimpleNamespace(run=fail),
     }
     with pytest.raises(RuntimeError, match="artifact validation failed"):
@@ -241,8 +224,7 @@ def test_failed_new_inference_cannot_reuse_a_previous_attempt(tmp_path):
     namespace = {
         "hashlib": hashlib,
         "os": os,
-        "verify_checkout": lambda: "a" * 40,
-        "REPO": tmp_path,
+        "REPO_ROOT": tmp_path,
         "FASTA": fasta,
         "SMOKE_FASTA": smoke,
         "Path": Path,
@@ -292,8 +274,7 @@ def test_each_smoke_attempt_uses_fresh_cache_before_reuse(tmp_path):
         "os": os,
         "Path": Path,
         "sys": sys,
-        "verify_checkout": lambda: "a" * 40,
-        "REPO": tmp_path,
+        "REPO_ROOT": tmp_path,
         "FASTA": fasta,
         "SMOKE_FASTA": smoke,
         "SMOKE_CACHE_ROOT": root,

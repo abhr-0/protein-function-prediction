@@ -295,10 +295,12 @@ Proceed in two sub-phases:
 `pfpred prepare-track-b-embeddings` writes source-ordered `train.fasta` (82,404
 records), `gt.fasta` (8,023-record NK/LK/PK union), and `provenance.json` under
 `data/derived/track_b/`; all 7,219 overlapping IDs have identical full
-sequences. The shared Colab notebook selects `track_a_human`,
-`track_b_train`, or `track_b_gt`, loading Track B digest/count gates from
-provenance and using separate cache roots. Full extraction has not been
-performed; see `docs/embedding_workflow.md`.
+sequences. The shared Colab notebook runs from the uploaded Drive repository at
+`REPO_ROOT = /content/drive/MyDrive/PFP/protein-function-prediction`, selects
+`track_a_human`, `track_b_train`, or `track_b_gt`, loads Track B digest/count
+gates from provenance, keeps its venv locally at `/content/venv`, and uses
+separate cache roots under `REPO_ROOT.parent / "embedding_caches"`. Full
+extraction has not been performed; see `docs/embedding_workflow.md`.
 
 ### Evaluator contract
 

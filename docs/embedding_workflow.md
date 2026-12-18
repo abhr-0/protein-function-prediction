@@ -2,14 +2,18 @@
 
 ## Track A extraction
 
-Use `notebooks/colab_embed.ipynb` with a Colab T4 runtime. Clone the repository
-separately from the manually transferred `data/raw/uniprot` FASTA on Drive.
-Set `DATASET = "track_a_human"`, the repository, FASTA and cache paths in the
-notebook. The repository
-requires Python 3.12 or newer and the locked `embed` extra. The delivered cache
-records a Colab T4 extraction; verify the runtime before further extraction.
-The notebook pins uv 0.13.7, verified locally on Windows; the roadmap's
-uv 0.11.21 is the historical Phase 0 environment, not a claim about this pin.
+Use `notebooks/colab_embed.ipynb` with a Colab T4 runtime. Upload the repository
+(including `.git`, `data/raw/`, and `data/derived/`) to Drive and set `REPO_ROOT`
+in the notebook; the default is
+`/content/drive/MyDrive/PFP/protein-function-prediction`. Set
+`DATASET = "track_a_human"`. The repository requires Python 3.12 or newer and
+the locked `embed` extra. The notebook installs dependencies into a local
+`/content/venv` (`UV_PROJECT_ENVIRONMENT`) so the repository on Drive is not
+modified, and writes caches beside the repository under
+`REPO_ROOT.parent / "embedding_caches"`. The delivered cache records a Colab T4
+extraction; verify the runtime before further extraction. The notebook pins uv
+0.13.7, verified locally on Windows; the roadmap's uv 0.11.21 is the historical
+Phase 0 environment, not a claim about this pin.
 
 The notebook checks the FASTA against the SHA-256 in `docs/data_sources.md`
 and runs the read-only `pfpred preflight --fasta /path/to/input.fasta.gz` before
@@ -133,13 +137,14 @@ normalized sequences (0 differences); each dataset still keeps its own sequence
 and cache, and matching IDs are joined by accession, never by row order.
 
 The notebook selects one dataset at a time with `DATASET`:
-`track_a_human`, `track_b_train`, or `track_b_gt`. For Track B, upload
-`train.fasta`, `gt.fasta`, and `provenance.json` together to the Drive directory
-set as `TRACK_B_INPUT_DIR`. The notebook loads the expected FASTA digest and
-record count from provenance, verifies the input, and uses separate cache roots
-under `TRACK_B_CACHE_ROOT` (`train` and `gt`). Run the eight-record smoke test
-for each dataset before full extraction; never reuse a cache across datasets.
-Validate each completed cache locally with
+`track_a_human`, `track_b_train`, or `track_b_gt`. Because the whole repository
+is uploaded to Drive, Track B reads its inputs from
+`REPO_ROOT/data/derived/track_b/{train.fasta,gt.fasta,provenance.json}` without
+a separate upload path. The notebook loads the expected FASTA digest and record
+count from provenance, verifies the input, and uses separate cache roots under
+`REPO_ROOT.parent / "embedding_caches"` (`track_b_train` and `track_b_gt`). Run
+the eight-record smoke test for each dataset before full extraction; never
+reuse a cache across datasets. Validate each completed cache locally with
 `pfpred validate-embeddings <directory> --fasta <derived-fasta>` and keep the
 manifest identities.
 
