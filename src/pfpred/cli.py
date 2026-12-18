@@ -220,6 +220,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     preflight.add_argument("--root", type=Path, default=None)
     preflight.add_argument("--fasta", type=Path, default=None)
 
+    prepare_track_b = subparsers.add_parser(
+        "prepare-track-b-embeddings",
+        help="write CAFA6 train and ground-truth FASTAs plus provenance for embedding",
+    )
+    prepare_track_b.add_argument("--root", type=Path, default=None)
+    prepare_track_b.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="output directory (default: data/derived/track_b)",
+    )
+
     validate_embeddings = subparsers.add_parser(
         "validate-embeddings", help="verify a completed embedding cache without writing"
     )
@@ -326,6 +338,31 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "directory": str(args.directory.resolve()),
                     "identity": manifest["identity"],
                     "final": manifest["final"],
+                },
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.command == "prepare-track-b-embeddings":
+        from pfpred.cafa6_embeddings import prepare_track_b_embeddings
+
+        try:
+            provenance = prepare_track_b_embeddings(layout, args.output)
+        except (OSError, ValueError, DataFormatError) as exc:
+            print(f"error: preparing Track B embeddings failed: {exc}", file=sys.stderr)
+            return 1
+        datasets = provenance["datasets"]
+        overlap = provenance["overlap"]
+        print(
+            json.dumps(
+                {
+                    "output": str((args.output or layout.derived / "track_b").resolve()),
+                    "train_records": datasets["train"]["records"],
+                    "gt_records": datasets["gt"]["records"],
+                    "overlap_count": overlap["count"],
+                    "overlap_identical": overlap["identical_sequences"],
+                    "overlap_different": overlap["different_sequences"],
                 },
                 indent=2,
             )
