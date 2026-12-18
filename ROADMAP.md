@@ -1,6 +1,6 @@
 # ROADMAP.md — Milestones, Locked Decisions, Measured Facts
 
-> Durable phase-level view. Last updated: 2026-12-12.
+> Durable phase-level view. Last updated: 2026-12-18.
 > Branch: `main` (orphan, fresh history). `archive` is the previous attempt and
 > is reference only.
 > `PLAN.md` is an optional local (untracked) commit-level checklist; `AGENTS.md`
@@ -18,7 +18,7 @@
 | 3A | ESM-2 embeddings: protocol, cache, Colab T4 | **Complete for modeling** |
 | 3B | Fresh-inference reproducibility hardening | Deferred |
 | 4 | Track A baseline: MF/BP/CC, OvR LR + MLP, micro/macro F1 | In progress: 4A implementation and smoke tests; full runs pending |
-| 5 | Track B: CAFA6, official PK evaluator, MF/BP/CC NK/LK/PK | Not started |
+| 5 | Track B: CAFA6, official PK evaluator, MF/BP/CC NK/LK/PK | In progress: embedding inputs prepared; extraction pending |
 | 6 | Extensions: Track B BP/CC, three-head MLP, kNN/homology, ProtT5, fine-tuning | Not started |
 
 ---
@@ -290,6 +290,15 @@ Proceed in two sub-phases:
   clipping, `f_micro_w` extraction.
 - **5B — BP and CC through the same frozen pipeline:** configuration and compute
   only, no new design decisions.
+
+**Track B embedding input status (2026-12-18).**
+`pfpred prepare-track-b-embeddings` writes source-ordered `train.fasta` (82,404
+records), `gt.fasta` (8,023-record NK/LK/PK union), and `provenance.json` under
+`data/derived/track_b/`; all 7,219 overlapping IDs have identical full
+sequences. The shared Colab notebook selects `track_a_human`,
+`track_b_train`, or `track_b_gt`, loading Track B digest/count gates from
+provenance and using separate cache roots. Full extraction has not been
+performed; see `docs/embedding_workflow.md`.
 
 ### Evaluator contract
 

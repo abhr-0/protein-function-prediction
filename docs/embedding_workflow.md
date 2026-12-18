@@ -4,7 +4,8 @@
 
 Use `notebooks/colab_embed.ipynb` with a Colab T4 runtime. Clone the repository
 separately from the manually transferred `data/raw/uniprot` FASTA on Drive.
-Set the repository, FASTA and cache paths in the notebook. The repository
+Set `DATASET = "track_a_human"`, the repository, FASTA and cache paths in the
+notebook. The repository
 requires Python 3.12 or newer and the locked `embed` extra. The delivered cache
 records a Colab T4 extraction; verify the runtime before further extraction.
 The notebook pins uv 0.13.7, verified locally on Windows; the roadmap's
@@ -92,56 +93,55 @@ Verify without writing:
 uv run pfpred validate-embeddings data/derived/track_a/esm2/488ba343753ef122f8f3018107343b4f7a3268d02341c6e80f3a61cd99cdc443 --fasta data/raw/uniprot/human_proteins_2026_04.fasta.gz
 ```
 
-## Track B CAFA6 extraction and storage plan
+## Track B CAFA6 extraction and storage
 
-This is a plan, not an extraction already performed. Use the CAFA6 bundle,
-not the human UniProt FASTA or its Track A cache:
+Input preparation is implemented and has been run locally; full extraction has
+not yet been performed. Use the CAFA6 bundle, not the human UniProt FASTA or its
+Track A cache.
 
-1. Embed the training proteins represented in `train/train_terms.tsv`, using
-   `train/train_sequences.fasta`. Verify that every required training accession
-   has exactly one nonempty sequence and record any extra or missing entries
-   before extraction. The documented training universe is 82,404 proteins.
-2. Form the union of accession IDs from `eval/May2026_groundtruth_NK.tsv`,
-   `LK.tsv`, and `PK.tsv`; select their sequences from
-   `eval/test_sequences.fasta`. The documented union is 8,023 proteins. Use
-   ground-truth files only to select evaluation IDs, not to train or select
-   features. Verify that every ID resolves exactly once before extraction.
-   Write the selected FASTA under derived storage, with deterministic ordering,
-   and record the source files, their SHA-256 digests, selection rule, count,
-   and resulting FASTA digest. Do not modify the raw bundle.
-3. Reject duplicate normalized accessions within each source or selected FASTA,
-   even if their sequences match; investigate conflicts rather than silently
-   choosing a record. Keep separate train and GT FASTAs and caches. The
-   documented accession overlap is 7,219; this does not establish sequence
-   equality. Compare full normalized sequences for overlapping IDs and record
-   matches and differences. Use each dataset's own sequence if they differ.
-   Identical sequences under different IDs remain separate rows. Do not deduplicate
-   across the two caches or assume that matching prefixes imply matching sequences.
+Run the helper once from the repository root:
 
-For the current local bundle, a read-only accession check found all 82,404
-training IDs and all 8,023 GT IDs exactly once in their respective sequence
-files, with 7,219 IDs shared. The evaluation FASTA contains 224,121 records;
-only the GT union is needed for this plan. Full sequence equality for the
-shared IDs has not been established by that check and must be measured.
+```bash
+uv run pfpred prepare-track-b-embeddings
+```
 
-Store the train and GT caches in distinct Track B directories under derived
-storage, or corresponding separate Drive directories, distinct from Track A.
-Keep each input outside its cache root. The manifest's FASTA digest, model and
-execution identity, per-shard sequence and accession digests, ordered
-`accessions.json`, and checksummed artifacts bind rows to their source. Record
-the repository commit, source bundle hashes, selection provenance, cache
-directories and manifest identities for the run. Validate each cache and join
-by accession and dataset, never by presumed row order across files. Compare
-cache FASTA hashes with the recorded inputs before downstream use.
+It writes `data/derived/track_b/train.fasta`, `gt.fasta`, and `provenance.json`
+without modifying `data/raw/`:
 
-The existing `pfpred preflight --fasta ...` and `pfpred embed --fasta ...
---cache-root ... --device cuda --batch-size 1 --shard-size 512` commands can
-process each prepared FASTA with the same pinned frozen ESM-2, 1024-residue
-prefix and residue mean pooling. The current notebook is Track A-specific: its
-human checksum and count gates must not be bypassed and treated as Track B
-validation. Establish equivalent Track B input and smoke validation separately
-before full extraction. Resume each cache with identical settings; use one writer
-per cache and validate after Drive transfers or restarts.
+1. Train records are accessions present in `train/train_terms.tsv`, selected
+   from `train/train_sequences.fasta`.
+2. GT records are the union of accession IDs from
+   `eval/May2026_groundtruth_NK.tsv`, `LK.tsv`, and `PK.tsv`, selected from
+   `eval/test_sequences.fasta`. Ground-truth files select evaluation IDs only;
+   they never drive training or feature selection.
+3. Records keep source-file order with normalized `>ACCESSION` headers. The
+   helper rejects duplicate normalized accessions anywhere in either source,
+   empty selected sequences, and missing required IDs. Provenance records the
+   source and derived SHA-256 digests, counts, residue and truncation stats,
+   selection counts, and full-sequence comparison for overlapping IDs.
+
+Prepared local inputs (2026-12-18):
+
+| Dataset | Records | Residues | Max length | Length > 1,024 | File/content SHA-256 |
+|---|---:|---:|---:|---:|---|
+| `train.fasta` | 82,404 | 43,327,058 | 35,213 | 7,623 | `908619bcacb1c65ef86aeb070763ff97b236bbca45843d7a3bcc7daba603d969` |
+| `gt.fasta` | 8,023 | 4,801,990 | 12,345 | 1,016 | `bb5c2da58af35470deb95c8b513e100bd6a0a48775ed5933e25663d552108a63` |
+
+The source training FASTA had exactly 82,404 records. The GT union selected
+8,023 of 224,121 test records. All 7,219 overlapping IDs have identical full
+normalized sequences (0 differences); each dataset still keeps its own sequence
+and cache, and matching IDs are joined by accession, never by row order.
+
+The notebook selects one dataset at a time with `DATASET`:
+`track_a_human`, `track_b_train`, or `track_b_gt`. For Track B, upload
+`train.fasta`, `gt.fasta`, and `provenance.json` together to the Drive directory
+set as `TRACK_B_INPUT_DIR`. The notebook loads the expected FASTA digest and
+record count from provenance, verifies the input, and uses separate cache roots
+under `TRACK_B_CACHE_ROOT` (`train` and `gt`). Run the eight-record smoke test
+for each dataset before full extraction; never reuse a cache across datasets.
+Validate each completed cache locally with
+`pfpred validate-embeddings <directory> --fasta <derived-fasta>` and keep the
+manifest identities.
 
 Each FP16 vector has 1,280 values, or 2,560 bytes. Assuming exactly the
 documented counts, train vectors occupy 210,954,240 bytes (201.18 MiB) and GT
